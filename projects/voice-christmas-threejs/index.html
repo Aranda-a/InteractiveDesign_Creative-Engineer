@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>声控彩色线条圣诞树 · Audio-Reactive Forest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400&family=Great+Vibes&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- 顶部轻提示（麦克风状态或权限回退提示） -->
+  <div id="status-toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- 底部居中极简毛玻璃按钮区（含音频控制条 + 麦克风 / 上传音频） -->
+  <div class="bottom-bar">
+    <div id="audio-bar" class="audio-bar hidden" aria-label="音频播放控制">
+      <button id="audio-play-btn" class="audio-ctrl-btn" type="button" title="播放 / 暂停" aria-label="播放或暂停">▶</button>
+      <span id="audio-name" class="audio-name">未选择音频</span>
+      <button id="audio-loop-btn" class="audio-ctrl-btn active" type="button" title="循环播放" aria-pressed="true" aria-label="切换循环">↻</button>
+      <button id="audio-close-btn" class="audio-ctrl-btn" type="button" title="关闭音频" aria-label="关闭音频">✕</button>
+    </div>
+
+    <div class="bottom-actions">
+      <button id="mic-btn" class="mic-btn" type="button" aria-pressed="false">
+        <span class="mic-dot"></span>
+        <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+        <span id="mic-label">开启麦克风</span>
+      </button>
+
+      <button id="upload-btn" class="mic-btn upload-btn" type="button">
+        <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"/>
+          <circle cx="6" cy="18" r="3"/>
+          <circle cx="18" cy="16" r="3"/>
+        </svg>
+        <span>上传音频</span>
+      </button>
+      <input id="audio-file-input" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
+    </div>
+  </div>
+
+  <!-- 右上角调参面板开关（默认收起） -->
+  <button id="panel-toggle" class="icon-btn" type="button" aria-label="展开参数面板" aria-expanded="false" title="参数调节">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="6" x2="20" y2="6"/>
+      <circle cx="9" cy="6" r="2"/>
+      <line x1="4" y1="12" x2="20" y2="12"/>
+      <circle cx="15" cy="12" r="2"/>
+      <line x1="4" y1="18" x2="20" y2="18"/>
+      <circle cx="10" cy="18" r="2"/>
+    </svg>
+  </button>
+
+  <!-- 右上角极简毛玻璃调参面板 -->
+  <aside id="control-panel" class="panel collapsed" aria-label="参数设置">
+    <div class="panel-header">
+      <span>场景参数</span>
+      <button id="panel-close" class="close-btn" type="button" aria-label="收起面板">✕</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- 配色预设 -->
+      <div class="field">
+        <label for="preset-select">配色预设</label>
+        <select id="preset-select">
+          <option value="bluePink" selected>蓝粉颗粒彩灯</option>
+          <option value="warmGold">暖金圣诞</option>
+          <option value="iceAurora">冰蓝极光</option>
+          <option value="darkPinkMint">暗夜粉绿</option>
+        </select>
+      </div>
+
+      <!-- 快捷操作 -->
+      <div class="btn-row">
+        <button id="demo-pulse-btn" class="action-btn primary" type="button">演示脉冲</button>
+        <button id="randomize-btn" class="action-btn" type="button">重新随机树群</button>
+      </div>
+      <button id="preview-greeting-btn" class="action-btn" type="button">预览祝福语</button>
+
+      <!-- 生长进度滑块 -->
+      <div class="field">
+        <div class="field-top">
+          <label for="growth-slider">生长进度</label>
+          <span id="growth-val" class="val">0.00</span>
+        </div>
+        <input id="growth-slider" type="range" min="0" max="1.45" step="0.01" value="0" />
+        <div class="field-hint">
+          <span>拖动可锁定检查阶段</span>
+          <button id="unlock-growth-btn" class="link-btn hidden" type="button">恢复自动</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- 声音参数 -->
+      <div class="field">
+        <div class="field-top">
+          <label for="threshold-slider">触发阈值 (Threshold)</label>
+          <span id="threshold-val" class="val">0.025</span>
+        </div>
+        <input id="threshold-slider" type="range" min="0.005" max="0.15" step="0.005" value="0.025" />
+      </div>
+
+      <div class="field">
+        <div class="field-top">
+          <label for="sensitivity-slider">灵敏度 (Sensitivity)</label>
+          <span id="sensitivity-val" class="val">1.60</span>
+        </div>
+        <input id="sensitivity-slider" type="range" min="0.4" max="3.5" step="0.05" value="1.6" />
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- 视觉参数 -->
+      <div class="field">
+        <div class="field-top">
+          <label for="tree-count-slider">树群数量上限</label>
+          <span id="tree-count-val" class="val">5</span>
+        </div>
+        <input id="tree-count-slider" type="range" min="3" max="12" step="1" value="5" />
+      </div>
+
+      <div class="field">
+        <div class="field-top">
+          <label for="density-slider">线条密度 (Density)</label>
+          <span id="density-val" class="val">1.00</span>
+        </div>
+        <input id="density-slider" type="range" min="0.5" max="1.5" step="0.05" value="1.0" />
+      </div>
+
+      <div class="field">
+        <div class="field-top">
+          <label for="speed-slider">基础速度 (Speed)</label>
+          <span id="speed-val" class="val">1.00</span>
+        </div>
+        <input id="speed-slider" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
+      </div>
+
+      <div class="field">
+        <div class="field-top">
+          <label for="grain-slider">颗粒质感 (Grain)</label>
+          <span id="grain-val" class="val">0.12</span>
+        </div>
+        <input id="grain-slider" type="range" min="0" max="0.28" step="0.01" value="0.12" />
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

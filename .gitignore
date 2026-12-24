@@ -1,0 +1,17 @@
+# Local media and recordings
+*.mp3
+*.wav
+*.ogg
+*.m4a
+*.mp4
+
+# Generated workbench artifacts
+.system_generated/
+.user_uploaded/
+scratch/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
