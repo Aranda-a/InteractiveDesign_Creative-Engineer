@@ -1,42 +1,2025 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Voice Christmas · Canvas 2D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>声控彩色线条圣诞森林</title>
   <style>
-    :root { --ink:#f9f4ea; --muted:rgba(249,244,234,.68); --glass:rgba(14,30,58,.48); --line:rgba(255,255,255,.24); --accent:#ffd88e; }
-    * { box-sizing:border-box; } html,body { margin:0; min-height:100%; overflow:hidden; background:#102e5f; color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif; }
-    canvas { position:fixed; inset:0; width:100vw; height:100vh; }
-    .hud { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:clamp(22px,5vw,64px); pointer-events:none; }
-    header { max-width:560px; } .eyebrow { color:var(--accent); font-size:11px; letter-spacing:.2em; text-transform:uppercase; } h1 { margin:12px 0 10px; font-size:clamp(36px,6vw,72px); line-height:.94; letter-spacing:-.06em; } p { margin:0; color:var(--muted); line-height:1.6; }
-    .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; pointer-events:auto; } button { border:1px solid var(--line); border-radius:999px; padding:11px 17px; color:var(--ink); background:var(--glass); backdrop-filter:blur(14px); cursor:pointer; font:inherit; } button:hover,button.active { border-color:var(--accent); background:rgba(255,216,142,.18); } .status { padding:8px 12px; color:var(--muted); font-size:12px; border:1px solid var(--line); border-radius:999px; background:var(--glass); }
-    .back { position:fixed; top:22px; right:clamp(22px,5vw,64px); color:var(--muted); text-decoration:none; font-size:13px; } .back:hover { color:var(--ink); }
+    :root {
+      --glass-bg: rgba(255, 252, 246, 0.22);
+      --glass-bg-strong: rgba(20, 56, 108, 0.48);
+      --glass-border: rgba(255, 250, 240, 0.36);
+      --text-main: #f8f5ee;
+      --text-muted: rgba(248, 245, 238, 0.72);
+      --accent: #ffd98a;
+      --accent-soft: rgba(255, 217, 138, 0.28);
+      --shadow: 0 12px 36px rgba(10, 32, 72, 0.26);
+    }
+
+    body.dark-preset {
+      --glass-bg: rgba(18, 22, 28, 0.54);
+      --glass-bg-strong: rgba(14, 16, 20, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --accent: #19f59d;
+      --accent-soft: rgba(25, 245, 157, 0.2);
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #174c92;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Bottom-center dock: mic + audio upload buttons */
+    #bottomDock {
+      position: fixed;
+      left: 50%;
+      bottom: max(26px, env(safe-area-inset-bottom, 26px));
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 252, 246, 0.30);
+      transform: translateY(-1px);
+    }
+
+    .dock-btn:active {
+      transform: scale(0.97);
+    }
+
+    #micBtn .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    #micBtn.active .dot {
+      background: #4ef0b0;
+      box-shadow: 0 0 12px #4ef0b0;
+      animation: pulseDot 1.3s ease-in-out infinite;
+    }
+
+    #uploadBtn svg {
+      width: 15px;
+      height: 15px;
+      opacity: 0.92;
+    }
+
+    #uploadBtn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Compact audio playback bar above dock */
+    #audioBar {
+      position: fixed;
+      left: 50%;
+      bottom: max(78px, calc(env(safe-area-inset-bottom, 26px) + 52px));
+      transform: translateX(-50%) translateY(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(92vw, 420px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      box-shadow: var(--shadow);
+      color: var(--text-main);
+      font-size: 12.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+      z-index: 25;
+    }
+
+    #audioBar.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .bar-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+
+    .bar-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .bar-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    #audioName {
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-main);
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      padding: 0 2px;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.65; }
+    }
+
+    /* Dismissible toast */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(124px, calc(env(safe-area-inset-bottom, 26px) + 98px));
+      transform: translateX(-50%) translateY(8px);
+      max-width: min(88vw, 440px);
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.45;
+      text-align: center;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.26s ease, transform 0.26s ease;
+      z-index: 30;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Top-right toggle icon button */
+    #panelToggle {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(28, 56, 98, 0.22);
+      background: rgba(255, 250, 242, 0.42);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #264878;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(24, 52, 92, 0.14);
+      transition: transform 0.25s ease, background 0.2s ease;
+      z-index: 40;
+    }
+
+    body.dark-preset #panelToggle {
+      border-color: var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+    }
+
+    #panelToggle:hover {
+      background: rgba(255, 250, 242, 0.62);
+      transform: rotate(22deg);
+    }
+
+    body.dark-preset #panelToggle:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    #panelToggle svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* Collapsed settings drawer */
+    #panel {
+      position: fixed;
+      top: 66px;
+      right: 18px;
+      width: min(296px, calc(100vw - 36px));
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      padding: 16px 16px 18px;
+      border-radius: 16px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
+      box-shadow: var(--shadow);
+      z-index: 35;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    #panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    .mode-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .ctrl {
+      margin-bottom: 11px;
+    }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .ctrl-label strong {
+      color: var(--text-main);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .preset-btn {
+      padding: 7px 6px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .preset-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .preset-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+      margin-bottom: 12px;
+    }
+
+    .action-btn {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .action-btn:active {
+      transform: scale(0.97);
+    }
   </style>
 </head>
 <body>
-  <canvas id="scene" aria-label="声音响应的彩色圣诞森林"></canvas>
-  <a class="back" href="../../">← 作品总览</a>
-  <div class="hud">
-    <header><div class="eyebrow">Canvas 2D · Audio reactive</div><h1>Voice<br>Christmas</h1><p>对着麦克风说话，或载入一段音频，让森林随声音生长。</p></header>
-    <div class="controls"><button id="mic">🎙 开启麦克风</button><button id="file">♫ 载入音频</button><button id="demo" class="active">✦ 演示脉冲</button><button id="theme">◐ 切换色调</button><span id="status" class="status">自动呼吸</span><input id="fileInput" type="file" accept="audio/*" hidden></div>
+  <canvas id="scene"></canvas>
+
+  <div id="audioBar" aria-label="音频播放控制">
+    <button class="bar-btn" id="audioPlayBtn" type="button" title="播放/暂停" aria-label="播放或暂停">⏸</button>
+    <span id="audioName">未选择音频</span>
+    <button class="bar-btn active" id="audioLoopBtn" type="button" title="循环播放" aria-label="循环播放">↻</button>
+    <button class="bar-btn" id="audioCloseBtn" type="button" title="关闭音频" aria-label="关闭音频">✕</button>
   </div>
+
+  <div id="bottomDock">
+    <button id="micBtn" class="dock-btn" type="button" aria-label="开启麦克风">
+      <span class="dot"></span>
+      <span class="label">开启麦克风</span>
+    </button>
+    <button id="uploadBtn" class="dock-btn" type="button" aria-label="上传音频">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"></path>
+        <circle cx="6" cy="18" r="3"></circle>
+        <circle cx="18" cy="16" r="3"></circle>
+      </svg>
+      <span class="label">上传音频</span>
+    </button>
+    <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" hidden />
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <button id="panelToggle" type="button" aria-label="展开参数面板" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="6" x2="20" y2="6"></line>
+      <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"></circle>
+      <line x1="4" y1="12" x2="20" y2="12"></line>
+      <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"></circle>
+      <line x1="4" y1="18" x2="20" y2="18"></line>
+      <circle cx="11" cy="18" r="2" fill="currentColor" stroke="none"></circle>
+    </svg>
+  </button>
+
+  <aside id="panel" aria-label="参数设置">
+    <div class="panel-header">
+      <span class="panel-title">场景调参</span>
+      <span class="mode-badge" id="modeBadge">自动呼吸</span>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>触发阈值</span><strong id="valThreshold">0.015</strong></div>
+      <input id="inpThreshold" type="range" min="0.005" max="0.12" step="0.005" value="0.015" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>灵敏度</span><strong id="valSensitivity">5.0</strong></div>
+      <input id="inpSensitivity" type="range" min="1.0" max="12.0" step="0.2" value="5.0" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>线条密度</span><strong id="valDensity">1.00</strong></div>
+      <input id="inpDensity" type="range" min="0.5" max="1.5" step="0.05" value="1.0" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>圣诞树数量上限</span><strong id="valTreeCount">9</strong></div>
+      <input id="inpTreeCount" type="range" min="5" max="14" step="1" value="9" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>基础速度</span><strong id="valSpeed">1.00</strong></div>
+      <input id="inpSpeed" type="range" min="0.3" max="2.5" step="0.05" value="1.0" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>颗粒质感强度</span><strong id="valGrain">0.75</strong></div>
+      <input id="inpGrain" type="range" min="0.0" max="1.5" step="0.05" value="0.75" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-label"><span>配色预设</span></div>
+      <div class="preset-grid" id="presetGrid">
+        <button class="preset-btn active" type="button" data-preset="bluePink">蓝粉颗粒彩灯</button>
+        <button class="preset-btn" type="button" data-preset="warmGold">暖金圣诞</button>
+        <button class="preset-btn" type="button" data-preset="iceAurora">冰蓝极光</button>
+        <button class="preset-btn" type="button" data-preset="darkPinkGreen">暗夜粉绿</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="action-btn" id="demoBtn" type="button">演示脉冲</button>
+      <button class="action-btn" id="rerollBtn" type="button">重新随机树群</button>
+    </div>
+
+    <button class="action-btn" id="greetingBtn" type="button" style="width: 100%; margin-bottom: 12px;">预览祝福语</button>
+
+    <div class="ctrl" style="margin-bottom: 0;">
+      <div class="ctrl-label"><span>生长进度 (0 ~ 1.45)</span><strong id="valGrowth">0.00</strong></div>
+      <input id="inpGrowth" type="range" min="0" max="1.45" step="0.01" value="0" />
+    </div>
+  </aside>
+
   <script>
-    const canvas = document.querySelector('#scene'), ctx = canvas.getContext('2d');
-    const ui = { mic: document.querySelector('#mic'), file: document.querySelector('#file'), demo: document.querySelector('#demo'), theme: document.querySelector('#theme'), status: document.querySelector('#status'), input: document.querySelector('#fileInput') };
-    let W, H, dpr, analyser, stream, source, audio, audioUrl, mode = 'demo', dark = false, level = 0;
-    const trees = Array.from({ length: 34 }, (_, i) => ({ x: Math.random(), y: .45 + Math.random() * .42, s: .45 + Math.random() * .8, hue: Math.random() * 50 - 10 }));
-    function resize() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; canvas.width = W*dpr; canvas.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); } addEventListener('resize', resize); resize();
-    function setStatus(text) { ui.status.textContent = text; }
-    function setupAnalyser() { if (!analyser) { const AC = AudioContext || webkitAudioContext; analyser = new AC(); const node = analyser.createAnalyser(); node.fftSize = 256; analyser.node = node; } if (analyser.state === 'suspended') analyser.resume(); return analyser.node; }
-    function stopAudio() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } if (source) { try { source.disconnect(); } catch {} source = null; } if (audio) { audio.pause(); audio.remove(); audio = null; } if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; } }
-    ui.mic.onclick = async () => { stopAudio(); try { stream = await navigator.mediaDevices.getUserMedia({ audio:true }); const node = setupAnalyser(); source = analyser.createMediaStreamSource(stream); source.connect(node); mode='mic'; setStatus('麦克风输入'); ui.mic.classList.add('active'); ui.demo.classList.remove('active'); } catch { setStatus('麦克风权限未开启'); } };
-    ui.file.onclick = () => ui.input.click(); ui.input.onchange = async e => { const f=e.target.files[0]; if(!f) return; stopAudio(); const node=setupAnalyser(); audioUrl=URL.createObjectURL(f); audio=new Audio(audioUrl); audio.loop=true; source=analyser.createMediaElementSource(audio); source.connect(node); node.connect(analyser.destination); try { await audio.play(); mode='file'; setStatus(f.name); ui.mic.classList.remove('active'); ui.demo.classList.remove('active'); } catch { setStatus('点击页面后开始播放'); } };
-    ui.demo.onclick = () => { stopAudio(); mode='demo'; setStatus('演示脉冲'); ui.demo.classList.add('active'); ui.mic.classList.remove('active'); };
-    ui.theme.onclick = () => { dark=!dark; document.documentElement.style.setProperty('--accent', dark ? '#66f5bb' : '#ffd88e'); setStatus(dark ? '午夜色调' : '冬日色调'); };
-    function readLevel(t) { if (mode === 'demo') return .42 + Math.max(0, Math.sin(t*.0018))* .46; if (!analyser) return 0; const data=new Uint8Array(analyser.node.frequencyBinCount); analyser.node.getByteFrequencyData(data); let sum=0; for(const n of data) sum+=n; return Math.min(1,sum/data.length/105); }
-    function tree(x,y,s,hue,t) { const sway=Math.sin(t*.0012+x*8)*s*5; ctx.save(); ctx.translate(x+sway,y); ctx.globalAlpha=.3+.7*level; ctx.strokeStyle=`hsl(${hue}, ${dark?82:78}%, ${dark?63:78}%)`; ctx.lineWidth=Math.max(1,s*.9); ctx.lineCap='round'; for(let i=0;i<7;i++){ const yy=-i*s*42, width=(i+1)*s*19; ctx.beginPath(); ctx.moveTo(0,yy-s*58); ctx.lineTo(-width,yy+18); ctx.moveTo(0,yy-s*58); ctx.lineTo(width,yy+18); ctx.stroke(); } ctx.fillStyle='#ffd88e'; ctx.beginPath(); ctx.arc(0,-s*335,Math.max(2,s*5),0,Math.PI*2); ctx.fill(); ctx.restore(); }
-    function frame(t) { const l=readLevel(t); level += (l-level)*.08; const bg=dark?'#090f19':'#123b77'; ctx.fillStyle=bg; ctx.fillRect(0,0,W,H); const g=ctx.createRadialGradient(W*.5,H*.2,0,W*.5,H*.4,Math.max(W,H)*.75); g.addColorStop(0,dark?'rgba(20,90,90,.42)':'rgba(86,163,218,.42)'); g.addColorStop(1,'transparent'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); for(let i=0;i<90;i++){ const x=(i*173)%W, y=(i*71+Math.sin(t*.0004+i)*18)%H; ctx.fillStyle=`rgba(255,245,205,${.16+.22*((i*13)%10)/10})`; ctx.fillRect(x,y,1.5,1.5); } trees.slice().sort((a,b)=>a.y-b.y).forEach(o=>tree(o.x*W,o.y*H,o.s*(.6+level*.75),dark?145+o.hue:155+o.hue,t)); ctx.fillStyle='rgba(4,12,29,.25)'; ctx.fillRect(0,H*.88,W,H*.12); requestAnimationFrame(frame); } requestAnimationFrame(frame);
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        micBtn: document.getElementById('micBtn'),
+        uploadBtn: document.getElementById('uploadBtn'),
+        audioFileInput: document.getElementById('audioFileInput'),
+        audioBar: document.getElementById('audioBar'),
+        audioPlayBtn: document.getElementById('audioPlayBtn'),
+        audioName: document.getElementById('audioName'),
+        audioLoopBtn: document.getElementById('audioLoopBtn'),
+        audioCloseBtn: document.getElementById('audioCloseBtn'),
+        toast: document.getElementById('toast'),
+        panelToggle: document.getElementById('panelToggle'),
+        panel: document.getElementById('panel'),
+        modeBadge: document.getElementById('modeBadge'),
+        inpThreshold: document.getElementById('inpThreshold'),
+        inpSensitivity: document.getElementById('inpSensitivity'),
+        inpDensity: document.getElementById('inpDensity'),
+        inpTreeCount: document.getElementById('inpTreeCount'),
+        inpSpeed: document.getElementById('inpSpeed'),
+        inpGrain: document.getElementById('inpGrain'),
+        inpGrowth: document.getElementById('inpGrowth'),
+        valThreshold: document.getElementById('valThreshold'),
+        valSensitivity: document.getElementById('valSensitivity'),
+        valDensity: document.getElementById('valDensity'),
+        valTreeCount: document.getElementById('valTreeCount'),
+        valSpeed: document.getElementById('valSpeed'),
+        valGrain: document.getElementById('valGrain'),
+        valGrowth: document.getElementById('valGrowth'),
+        presetGrid: document.getElementById('presetGrid'),
+        demoBtn: document.getElementById('demoBtn'),
+        rerollBtn: document.getElementById('rerollBtn'),
+        greetingBtn: document.getElementById('greetingBtn')
+      };
+
+      const state = {
+        threshold: 0.015,
+        sensitivity: 5.0,
+        density: 1.0,
+        treeCount: 9,
+        speed: 1.0,
+        grain: 0.75,
+        preset: 'bluePink',
+        growth: 0.0,
+        targetGrowth: 0.0,
+        manualMode: false,
+        micActive: false,
+        audioActive: false,
+        time: 0
+      };
+
+      const PRESETS = {
+        bluePink: {
+          name: '蓝粉颗粒彩灯',
+          isDarkAdditive: false,
+          skyStops: [
+            [0.00, '#f6f0e2'],
+            [0.17, '#f4cdd1'],
+            [0.25, '#e8bfd0'],
+            [0.34, '#9fb1d5'],
+            [0.48, '#4682c4'],
+            [0.66, '#1f60ad'],
+            [0.74, '#174c92'],
+            [0.82, '#1a559a'],
+            [1.00, '#12407a']
+          ],
+          horizonCore: '251, 248, 228',
+          horizonMid: '152, 225, 220',
+          palette: ['#ff5560', '#ff7ab0', '#ffb838', '#32dfa6', '#39d2ee', '#fff5d6', '#ff9468'],
+          starGold: { core: '#fff7dc', ray: '#ffd56b', halo: '#e5992a' },
+          starCoral: { core: '#ffe8ec', ray: '#ffb4bc', halo: '#f5697e' }
+        },
+        warmGold: {
+          name: '暖金圣诞',
+          isDarkAdditive: false,
+          skyStops: [
+            [0.00, '#10182b'],
+            [0.24, '#1b2440'],
+            [0.52, '#2d2438'],
+            [0.74, '#3a2931'],
+            [0.88, '#231c2b'],
+            [1.00, '#131624']
+          ],
+          horizonCore: '253, 231, 176',
+          horizonMid: '217, 157, 82',
+          palette: ['#ffe29c', '#ffc15e', '#f5a162', '#fff3d6', '#e68c6e', '#ffd4a3'],
+          starGold: { core: '#fff9e6', ray: '#ffd978', halo: '#c97e24' },
+          starCoral: { core: '#ffebe0', ray: '#f5b090', halo: '#b85c48' }
+        },
+        iceAurora: {
+          name: '冰蓝极光',
+          isDarkAdditive: false,
+          skyStops: [
+            [0.00, '#d9eef7'],
+            [0.20, '#9cc9e6'],
+            [0.38, '#4c80c4'],
+            [0.58, '#24428e'],
+            [0.74, '#1a2d6c'],
+            [0.88, '#16255b'],
+            [1.00, '#101b45']
+          ],
+          horizonCore: '230, 251, 255',
+          horizonMid: '124, 227, 242',
+          palette: ['#7ef4ff', '#62c9ff', '#9f9eff', '#8fffe0', '#eafaff', '#b8d8ff'],
+          starGold: { core: '#ffffff', ray: '#b8f3ff', halo: '#4c99cc' },
+          starCoral: { core: '#f3edff', ray: '#c5b8ff', halo: '#7a68d6' }
+        },
+        darkPinkGreen: {
+          name: '暗夜粉绿',
+          isDarkAdditive: true,
+          skyStops: [[0, '#0a0a0a'], [1, '#0a0a0a']],
+          horizonCore: '25, 245, 157',
+          horizonMid: '25, 245, 157',
+          palette: ['#ffa6c0', '#ff6b9d', '#ff85b2', '#19f59d', '#ffe4b5'],
+          starGold: { core: '#fff6de', ray: '#ffe4b5', halo: '#d4a35a' },
+          starCoral: { core: '#ffe6ee', ray: '#ffa6c0', halo: '#d95384' }
+        }
+      };
+
+      let W = 0;
+      let H = 0;
+      let DPR = 1;
+      let horizonY = 0;
+      let grainPattern = null;
+      let toastTimer = null;
+
+      let ambientLines = [];
+      let ambientDots = [];
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+      }
+
+      function showToast(msg, duration = 2800) {
+        ui.toast.textContent = msg;
+        ui.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ui.toast.classList.remove('show'), duration);
+      }
+
+      // Pre-generated static 256x256 Risograph grain tile (created ONCE, never per frame)
+      function buildGrainPattern() {
+        const size = 256;
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext('2d');
+        const img = octx.createImageData(size, size);
+        const data = img.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const n = Math.random();
+          if (n > 0.56) {
+            // Subtle warm cream highlight grain
+            data[i] = 252;
+            data[i + 1] = 247;
+            data[i + 2] = 236;
+            data[i + 3] = Math.floor(rand(10, 34));
+          } else if (n < 0.34) {
+            // Subtle cool shadow grain
+            data[i] = 18;
+            data[i + 1] = 36;
+            data[i + 2] = 68;
+            data[i + 3] = Math.floor(rand(8, 28));
+          } else {
+            data[i + 3] = 0;
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        grainPattern = ctx.createPattern(off, 'repeat');
+      }
+
+      function initAmbientElements() {
+        const preset = PRESETS[state.preset] || PRESETS.bluePink;
+        const lineCount = 28;
+        ambientLines = [];
+        for (let i = 0; i < lineCount; i++) {
+          const color = preset.palette[Math.floor(Math.random() * preset.palette.length)];
+          ambientLines.push({
+            uX: (i + rand(0.18, 0.82)) / lineCount * 0.90 + 0.05,
+            baseH: rand(0.045, 0.145),
+            width: rand(1.1, 2.2),
+            phase: rand(0, Math.PI * 2),
+            freq: rand(0.45, 1.05),
+            drift: rand(0.18, 0.42),
+            alpha: rand(0.55, 0.92),
+            color,
+            rgb: hexToRgb(color)
+          });
+        }
+
+        ambientDots = [];
+        for (let i = 0; i < 86; i++) {
+          const color = preset.palette[Math.floor(Math.random() * preset.palette.length)];
+          ambientDots.push({
+            uX: rand(0.03, 0.97),
+            uYOffset: rand(-0.42, 0.14),
+            radius: rand(1.6, 4.1),
+            phase: rand(0, Math.PI * 2),
+            freq: rand(0.55, 1.45),
+            alpha: rand(0.45, 0.90),
+            rgb: hexToRgb(color)
+          });
+        }
+      }
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        horizonY = Math.round(H * 0.74);
+        if (!grainPattern) buildGrainPattern();
+      }
+
+      function drawBackground(preset) {
+        if (preset.isDarkAdditive) {
+          ctx.fillStyle = 'rgba(10, 10, 10, 0.16)';
+          ctx.fillRect(0, 0, W, H);
+          return;
+        }
+        ctx.clearRect(0, 0, W, H);
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        for (const [stop, color] of preset.skyStops) {
+          grad.addColorStop(stop, color);
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawHorizonGlow(preset, t, g) {
+        const pulse = 1 + Math.sin(t * 0.7) * 0.04 + Math.min(g, 1.45) * 0.25;
+
+        // Wide pale cyan-cream horizontal ice wash
+        const iceH = Math.max(46, H * 0.14);
+        const bandGrad = ctx.createLinearGradient(0, horizonY - iceH * 0.42, 0, horizonY + iceH * 0.95);
+        bandGrad.addColorStop(0.0, `rgba(${preset.horizonMid}, 0)`);
+        bandGrad.addColorStop(0.28, `rgba(${preset.horizonMid}, ${Math.min(0.32, 0.18 * pulse)})`);
+        bandGrad.addColorStop(0.42, `rgba(${preset.horizonCore}, ${Math.min(0.56, 0.34 * pulse)})`);
+        bandGrad.addColorStop(0.68, `rgba(${preset.horizonMid}, ${Math.min(0.30, 0.17 * pulse)})`);
+        bandGrad.addColorStop(1.0, `rgba(${preset.horizonMid}, 0)`);
+        ctx.fillStyle = bandGrad;
+        ctx.fillRect(0, horizonY - iceH * 0.42, W, iceH * 1.37);
+
+        // Central soft elliptical glow fading gently to left/right edges
+        ctx.save();
+        ctx.translate(W * 0.5, horizonY + 4);
+        ctx.scale(1, 0.16);
+        const rx = W * 0.58;
+        const rad = ctx.createRadialGradient(0, 0, rx * 0.04, 0, 0, rx);
+        rad.addColorStop(0.0, `rgba(${preset.horizonCore}, ${Math.min(0.90, 0.72 * pulse)})`);
+        rad.addColorStop(0.38, `rgba(${preset.horizonMid}, ${Math.min(0.58, 0.40 * pulse)})`);
+        rad.addColorStop(0.76, `rgba(${preset.horizonMid}, 0.12)`);
+        rad.addColorStop(1.0, `rgba(${preset.horizonMid}, 0)`);
+        ctx.fillStyle = rad;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Crisp luminous horizon rim line fading out toward both edges
+        const rimGrad = ctx.createLinearGradient(0, horizonY, W, horizonY);
+        rimGrad.addColorStop(0.0, `rgba(${preset.horizonCore}, 0.06)`);
+        rimGrad.addColorStop(0.22, `rgba(${preset.horizonCore}, 0.46)`);
+        rimGrad.addColorStop(0.50, `rgba(${preset.horizonCore}, 0.88)`);
+        rimGrad.addColorStop(0.78, `rgba(${preset.horizonCore}, 0.46)`);
+        rimGrad.addColorStop(1.0, `rgba(${preset.horizonCore}, 0.06)`);
+        ctx.fillStyle = rimGrad;
+        ctx.fillRect(0, horizonY - 1, W, 2.2);
+      }
+
+      function drawAmbientRisingLines(t, g) {
+        const lineScale = 1 + g * 0.45;
+        ctx.lineCap = 'round';
+
+        for (let i = 0; i < ambientLines.length; i++) {
+          const item = ambientLines[i];
+          const x = item.uX * W;
+          const wave = (Math.sin(t * item.freq * state.speed + item.phase) + 1) * 0.5;
+          const rise = item.baseH * H * (0.48 + wave * 0.65) * lineScale;
+          const topY = horizonY - rise;
+          const alpha = item.alpha * (0.62 + wave * 0.38);
+
+          // Main rising vertical trail (source-over linear gradient from bright head to transparent tail)
+          const lg = ctx.createLinearGradient(x, topY, x, horizonY);
+          lg.addColorStop(0.0, `rgba(${item.rgb}, ${alpha})`);
+          lg.addColorStop(0.55, `rgba(${item.rgb}, ${alpha * 0.52})`);
+          lg.addColorStop(1.0, `rgba(${item.rgb}, 0.05)`);
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = item.width;
+          ctx.beginPath();
+          ctx.moveTo(x, horizonY);
+          ctx.lineTo(x, topY);
+          ctx.stroke();
+
+          // Soft glowing tip dot
+          const tipR = item.width * 3.4;
+          const tipGlow = ctx.createRadialGradient(x, topY, 0, x, topY, tipR);
+          tipGlow.addColorStop(0.0, `rgba(255, 252, 240, ${alpha * 0.92})`);
+          tipGlow.addColorStop(0.32, `rgba(${item.rgb}, ${alpha * 0.56})`);
+          tipGlow.addColorStop(1.0, `rgba(${item.rgb}, 0)`);
+          ctx.fillStyle = tipGlow;
+          ctx.beginPath();
+          ctx.arc(x, topY, tipR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Soft understated downward reflection on the ice
+          const reflH = rise * 0.34;
+          const rg = ctx.createLinearGradient(x, horizonY + 1, x, horizonY + reflH);
+          rg.addColorStop(0.0, `rgba(${item.rgb}, ${alpha * 0.22})`);
+          rg.addColorStop(1.0, `rgba(${item.rgb}, 0)`);
+          ctx.strokeStyle = rg;
+          ctx.lineWidth = item.width * 1.15;
+          ctx.beginPath();
+          ctx.moveTo(x, horizonY + 1);
+          ctx.lineTo(x, horizonY + reflH);
+          ctx.stroke();
+        }
+      }
+
+      function drawAmbientDots(t) {
+        for (let i = 0; i < ambientDots.length; i++) {
+          const d = ambientDots[i];
+          const x = d.uX * W;
+          const y = horizonY + d.uYOffset * H;
+          const twinkle = 0.55 + 0.45 * (Math.sin(t * d.freq * state.speed + d.phase) * 0.5 + 0.5);
+          const a = d.alpha * twinkle;
+          const r = d.radius * (d.uYOffset > 0 ? 0.85 : 1.0);
+
+          const dg = ctx.createRadialGradient(x, y, 0, x, y, r * 2.0);
+          dg.addColorStop(0.0, `rgba(${d.rgb}, ${a * 0.9})`);
+          dg.addColorStop(0.48, `rgba(${d.rgb}, ${a * 0.45})`);
+          dg.addColorStop(1.0, `rgba(${d.rgb}, 0)`);
+          ctx.fillStyle = dg;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 2.0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp soft-edged risograph dot center
+          ctx.fillStyle = `rgba(${d.rgb}, ${a * 0.78})`;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawGrainOverlay() {
+        if (!grainPattern || state.grain <= 0.005) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = Math.min(0.85, state.grain * 0.55);
+        ctx.fillStyle = grainPattern;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      // === LAYER 2 HOOK: FOREST & STARBURSTS ===
+      let trees = [];
+      let starbursts = [];
+      let wasActive = false;
+
+      function clamp(v, min, max) {
+        return v < min ? min : v > max ? max : v;
+      }
+
+      function smoothstep(t) {
+        const x = clamp(t, 0, 1);
+        return x * x * (3 - 2 * x);
+      }
+
+      function getPaletteColor(preset) {
+        return preset.palette[Math.floor(Math.random() * preset.palette.length)];
+      }
+
+      function generateForest() {
+        const preset = PRESETS[state.preset] || PRESETS.bluePink;
+        const count = Math.max(5, Math.min(14, Math.round(state.treeCount)));
+        const minX = 0.08;
+        const maxX = 0.92;
+        const span = maxX - minX;
+        const slotW = span / count;
+
+        // Stratified jittered X coordinates with minimum spacing guarantee
+        const xs = [];
+        for (let i = 0; i < count; i++) {
+          const slotStart = minX + i * slotW;
+          let x = slotStart + slotW * rand(0.16, 0.84);
+          if (i > 0 && x - xs[i - 1] < slotW * 0.48) {
+            x = Math.min(maxX, xs[i - 1] + slotW * 0.52);
+          }
+          xs.push(x);
+        }
+
+        // Assign 2 asymmetric hero trees (left-middle and right-middle slots)
+        const leftHeroIdx = Math.max(1, Math.min(Math.floor(count * 0.34), count - 3));
+        const rightHeroIdx = Math.min(count - 2, Math.max(leftHeroIdx + 2, Math.floor(count * 0.68)));
+
+        const built = [];
+        for (let i = 0; i < count; i++) {
+          let scale;
+          if (i === leftHeroIdx || i === rightHeroIdx) {
+            scale = rand(1.12, 1.25);
+          } else {
+            const roll = Math.random();
+            if (roll < 0.38) {
+              scale = rand(0.35, 0.58);
+            } else {
+              scale = rand(0.68, 0.96);
+            }
+          }
+
+          // Dramatic contrast by size:
+          // - Small trees: fully formed at soft voice (growth ≈ 0.28~0.34)
+          // - Medium trees: narrow emerging cones at soft voice, lush full bloom at loud voice
+          // - Hero large trees: barely sprouting tiny/narrow cones at soft voice, towering wide bloom at loud voice
+          let spawnDelay;
+          let growSpan;
+          if (scale < 0.62) {
+            spawnDelay = rand(0.01, 0.05);
+            growSpan = rand(0.18, 0.25);
+          } else if (scale < 1.05) {
+            spawnDelay = rand(0.14, 0.26);
+            growSpan = rand(0.45, 0.62);
+          } else {
+            spawnDelay = rand(0.22, 0.34);
+            growSpan = rand(0.68, 0.85);
+          }
+
+          const depthAlpha = clamp(0.68 + (scale - 0.35) / 0.90 * 0.32, 0.68, 1.0);
+
+          // Delicate, organic, softly-spaced colorful light filaments (no stiff geometric border)
+          const rayCount = Math.max(
+            20,
+            Math.round((scale >= 1.05 ? 42 : scale >= 0.65 ? 32 : 24) * state.density)
+          );
+          const strands = [];
+          for (let j = 0; j < rayCount; j++) {
+            const theta = (j / rayCount) * Math.PI * 2 + rand(-0.14, 0.14);
+            const apexJitter = rand(-0.08, 0.08);
+            const color = getPaletteColor(preset);
+            strands.push({
+              theta,
+              radialJitter: rand(0.92, 1.06),
+              apexJitter,
+              lineWidth: rand(0.70, 1.35),
+              alpha: rand(0.42, 0.80),
+              shimmerPhase: rand(0, Math.PI * 2),
+              shimmerFreq: rand(0.9, 2.0),
+              color,
+              rgb: hexToRgb(color)
+            });
+          }
+
+          // Inner micro-sparkle stardust nestled inside the airy filament veil
+          const dustCount = Math.round((scale >= 1.05 ? 26 : scale >= 0.65 ? 18 : 12) * state.density);
+          const innerDust = [];
+          for (let d = 0; d < dustCount; d++) {
+            const u = Math.pow(Math.random(), 1.15) * 0.88 + 0.05;
+            innerDust.push({
+              u,
+              theta: rand(0, Math.PI * 2),
+              radialFactor: rand(0.32, 0.94),
+              radius: rand(0.9, 2.0),
+              phase: rand(0, Math.PI * 2),
+              freq: rand(1.3, 3.0),
+              rgb: hexToRgb(getPaletteColor(preset))
+            });
+          }
+
+          // Dense, shoulder-to-shoulder glowing colorful light garlands (~2.5x density!)
+          const turns = scale >= 1.05 ? rand(5.6, 6.4) : scale >= 0.65 ? rand(5.0, 5.6) : rand(4.4, 5.0);
+          const garlandCount = 1;
+          const garlandTurns = [];
+          const garlands = [];
+          for (let gIdx = 0; gIdx < garlandCount; gIdx++) {
+            const dotsPerGarland = Math.max(
+              58,
+              Math.round((scale >= 1.05 ? 158 : scale >= 0.65 ? 112 : 76) * (0.82 + state.density * 0.18))
+            );
+            const pts = [];
+            for (let k = 0; k < dotsPerGarland; k++) {
+              const baseU = (k + 0.5) / dotsPerGarland * 0.93 + 0.025;
+              const u = clamp(baseU + rand(-0.008, 0.008), 0.015, 0.96);
+              const theta = baseU * turns * Math.PI * 2 + rand(-0.04, 0.04);
+              const color = getPaletteColor(preset);
+              const dot = {
+                u,
+                theta,
+                rJitter: rand(0.96, 1.13),
+                radius: rand(2.6, 4.6) * (0.76 + scale * 0.28),
+                phase: rand(0, Math.PI * 2),
+                freq: rand(1.2, 2.6),
+                color,
+                rgb: hexToRgb(color)
+              };
+              garlands.push(dot);
+              pts.push(dot);
+            }
+            garlandTurns.push(pts);
+          }
+
+          built.push({
+            uX: xs[i],
+            scale,
+            depthAlpha,
+            spawnDelay,
+            growSpan,
+            turns,
+            angle: rand(0, Math.PI * 2),
+            spinDir: Math.random() < 0.5 ? 1 : -1,
+            baseSpin: rand(1.15, 1.75),
+            strands,
+            innerDust,
+            garlands,
+            garlandTurns,
+            topStarPhase: rand(0, Math.PI * 2)
+          });
+        }
+
+        // Back-to-front depth sort: smaller background trees behind larger foreground hero trees
+        built.sort((a, b) => a.scale - b.scale);
+        trees = built;
+      }
+
+      function computeTreeTransform(tree, g) {
+        const rawG = (g - tree.spawnDelay) / tree.growSpan;
+        if (rawG <= 0.002) return null;
+        const localG = clamp(rawG, 0, 1.45);
+
+        // Hero trees gently touch pale pink-cream mist (y ≈ 0.21H ~ 0.26H) at loud voice;
+        // small trees reach full height quickly at soft voice (growth ≈ 0.28)
+        const maxTreeH = H * 0.415 * tree.scale;
+        const heightScale =
+          smoothstep(Math.min(localG, 1.0)) * 0.80 +
+          smoothstep(clamp((localG - 0.85) / 0.60, 0, 1)) * 0.26;
+        const curH = maxTreeH * heightScale;
+
+        // Sleek, cleanly separated isosceles cone proportions leaving breathing room for vertical lines
+        const skirtExpand =
+          0.56 +
+          0.44 * smoothstep(clamp((localG - 0.08) / 0.92, 0, 1)) +
+          0.14 * clamp((localG - 0.85) / 0.60, 0, 1);
+        const baseR = Math.min(W * 0.056, H * 0.105) * tree.scale * skirtExpand;
+
+        return {
+          localG,
+          heightScale,
+          curH,
+          baseR,
+          cx: tree.uX * W
+        };
+      }
+
+      // Razor-sharp ultra-thin needle 4-point cross starburst (matching Ref 4/5 & 图二)
+      function drawFourPointStar(x, y, size, rotation, alpha, starPalette, withDiagonal = false) {
+        if (alpha <= 0.01 || size <= 0.5) return;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+
+        // Soft colored halo (keeps creamy-gold star crisp against pale pink upper sky)
+        const haloR = size * 0.55;
+        const hg = ctx.createRadialGradient(0, 0, size * 0.02, 0, 0, haloR);
+        hg.addColorStop(0.0, `rgba(${hexToRgb(starPalette.core)}, ${alpha * 0.90})`);
+        hg.addColorStop(0.22, `rgba(${hexToRgb(starPalette.ray)}, ${alpha * 0.46})`);
+        hg.addColorStop(0.55, `rgba(${hexToRgb(starPalette.halo)}, ${alpha * 0.18})`);
+        hg.addColorStop(1.0, `rgba(${hexToRgb(starPalette.halo)}, 0)`);
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Optional crisp 45° secondary needles on hero top stars & larger sparkles
+        if (withDiagonal) {
+          const dLen = size * 0.44;
+          const dWid = Math.max(0.45, size * 0.018);
+          ctx.save();
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = `rgba(${hexToRgb(starPalette.ray)}, ${alpha * 0.72})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -dLen);
+          ctx.lineTo(dWid, -dWid);
+          ctx.lineTo(dLen, 0);
+          ctx.lineTo(dWid, dWid);
+          ctx.lineTo(0, dLen);
+          ctx.lineTo(-dWid, dWid);
+          ctx.lineTo(-dLen, 0);
+          ctx.lineTo(-dWid, -dWid);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Ultra-thin needle-sharp straight tapered 4-point cross rays
+        const rLen = size * 1.12;
+        const rWid = Math.max(0.55, size * 0.026);
+        const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, rLen);
+        rg.addColorStop(0.0, `rgba(${hexToRgb(starPalette.core)}, ${alpha})`);
+        rg.addColorStop(0.36, `rgba(${hexToRgb(starPalette.ray)}, ${alpha * 0.92})`);
+        rg.addColorStop(0.84, `rgba(${hexToRgb(starPalette.halo)}, ${alpha * 0.34})`);
+        rg.addColorStop(1.0, `rgba(${hexToRgb(starPalette.halo)}, 0)`);
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(0, -rLen);
+        ctx.lineTo(rWid, -rWid);
+        ctx.lineTo(rLen, 0);
+        ctx.lineTo(rWid, rWid);
+        ctx.lineTo(0, rLen);
+        ctx.lineTo(-rWid, rWid);
+        ctx.lineTo(-rLen, 0);
+        ctx.lineTo(-rWid, -rWid);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp pinpoint warm core
+        ctx.fillStyle = `rgba(${hexToRgb(starPalette.core)}, ${Math.min(1, alpha * 1.1)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(1.0, size * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Soft, understated inverted-triangle ice reflection below horizonY
+      function drawTreeReflection(tree, tf, preset) {
+        const { cx, baseR, curH, localG } = tf;
+        const vis = clamp(localG / 0.75, 0, 1) * tree.depthAlpha;
+        if (vis <= 0.01) return;
+
+        // Soft luminous base pool along the ice horizon
+        ctx.save();
+        ctx.translate(cx, horizonY + 2);
+        ctx.scale(1, 0.22);
+        const poolR = baseR * 1.45;
+        const pg = ctx.createRadialGradient(0, 0, poolR * 0.06, 0, 0, poolR);
+        pg.addColorStop(0.0, `rgba(${preset.horizonCore}, ${0.30 * vis})`);
+        pg.addColorStop(0.45, `rgba(${preset.horizonMid}, ${0.15 * vis})`);
+        pg.addColorStop(1.0, `rgba(${preset.horizonMid}, 0)`);
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(0, 0, poolR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Understated translucent inverted triangle wash melting into the ice
+        const reflH = Math.min(H - horizonY - 6, curH * 0.34);
+        if (reflH <= 4) return;
+        const rg = ctx.createLinearGradient(cx, horizonY + 1, cx, horizonY + reflH);
+        const topA = (preset.isDarkAdditive ? 0.11 : 0.14) * vis;
+        rg.addColorStop(0.0, `rgba(${preset.horizonCore}, ${topA})`);
+        rg.addColorStop(0.42, `rgba(${preset.horizonMid}, ${topA * 0.45})`);
+        rg.addColorStop(1.0, `rgba(${preset.horizonMid}, 0)`);
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(cx - baseR * 0.96, horizonY + 1);
+        ctx.lineTo(cx + baseR * 0.96, horizonY + 1);
+        ctx.lineTo(cx, horizonY + reflH);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawForest(preset, t, dt, g, prevG) {
+        if (g <= 0.005 || trees.length === 0) return;
+
+        const transforms = [];
+        for (let i = 0; i < trees.length; i++) {
+          const tf = computeTreeTransform(trees[i], g);
+          transforms.push(tf);
+          if (tf) drawTreeReflection(trees[i], tf, preset);
+        }
+
+        // Fast sweeping whirl while rising / low-mid volume, slowing smoothly to a calm turn at peak volume
+        const peakCalm = smoothstep(clamp(g / 1.28, 0, 1));
+        const riseBoost = clamp((g - prevG) / Math.max(dt, 0.008) * 0.45, 0, 1.4);
+        const spinFactor = (1.55 - 1.22 * peakCalm + riseBoost) * state.speed;
+        const edgeRgb = hexToRgb(preset.starGold.ray);
+        const coreRgb = hexToRgb(preset.starGold.core);
+        ctx.lineCap = 'round';
+
+        function drawColorfulBead(gx, gy, gr, rgb, a) {
+          // Rich warm-colored outer halo glow
+          const dg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr * 2.25);
+          dg.addColorStop(0.0, `rgba(${rgb}, ${a * 0.95})`);
+          dg.addColorStop(0.42, `rgba(${rgb}, ${a * 0.48})`);
+          dg.addColorStop(1.0, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = dg;
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr * 2.25, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Saturated vibrant round bulb body
+          ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, a * 0.98)})`;
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Bright warm-white pinpoint center
+          ctx.fillStyle = `rgba(255, 253, 245, ${a * 0.92})`;
+          ctx.beginPath();
+          ctx.arc(gx - gr * 0.14, gy - gr * 0.14, Math.max(0.65, gr * 0.32), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (let i = 0; i < trees.length; i++) {
+          const tree = trees[i];
+          const tf = transforms[i];
+          if (!tf) continue;
+
+          const { localG, curH, baseR, cx } = tf;
+          const apexY = horizonY - curH;
+          const vis = smoothstep(clamp(localG / 0.25, 0, 1)) * tree.depthAlpha;
+          if (vis <= 0.01) continue;
+
+          tree.angle += dt * tree.baseSpin * spinFactor * tree.spinDir;
+          const spin = tree.angle;
+
+          // 1. Delicate, organic, softly-spaced colorful filaments (rotating in 3D)
+          for (let j = 0; j < tree.strands.length; j++) {
+            const s = tree.strands[j];
+            const angle = s.theta + spin;
+            const depthZ = Math.sin(angle);
+            const depthFactor = 0.62 + (depthZ + 1) * 0.19;
+            const shimmer = 0.74 + 0.26 * (Math.sin(t * s.shimmerFreq * state.speed + s.shimmerPhase) * 0.5 + 0.5);
+            const ax = cx + s.apexJitter * baseR * 0.08;
+            const bx = cx + Math.cos(angle) * baseR * s.radialJitter;
+            let a = s.alpha * vis * shimmer * depthFactor;
+            if (preset.isDarkAdditive) a *= 0.36;
+
+            const lg = ctx.createLinearGradient(ax, apexY, bx, horizonY);
+            lg.addColorStop(0.0, `rgba(${coreRgb}, ${a * 0.72})`);
+            lg.addColorStop(0.32, `rgba(${s.rgb}, ${a * 0.88})`);
+            lg.addColorStop(0.86, `rgba(${s.rgb}, ${a * 0.72})`);
+            lg.addColorStop(1.0, `rgba(${s.rgb}, ${a * 0.20})`);
+
+            ctx.strokeStyle = lg;
+            ctx.lineWidth = s.lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(ax, apexY);
+            ctx.lineTo(bx, horizonY);
+            ctx.stroke();
+          }
+
+          // 2. Tiny twinkling inner stardust points nestled inside the filament veil (rotating in 3D)
+          for (let d = 0; d < tree.innerDust.length; d++) {
+            const pt = tree.innerDust[d];
+            const angle = pt.theta + spin;
+            const depthZ = Math.sin(angle);
+            const depthFactor = 0.55 + (depthZ + 1) * 0.225;
+            const twinkle = 0.35 + 0.65 * (Math.sin(t * pt.freq * state.speed + pt.phase) * 0.5 + 0.5);
+            const dx = cx + Math.cos(angle) * baseR * (1 - pt.u) * pt.radialFactor;
+            const dy = horizonY - pt.u * curH;
+            let a = 0.76 * vis * twinkle * depthFactor;
+            if (preset.isDarkAdditive) a *= 0.55;
+            ctx.fillStyle = `rgba(${pt.rgb}, ${a})`;
+            ctx.beginPath();
+            ctx.arc(dx, dy, pt.radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 3. Soft glowing apex pinpoint (always visible even on tiny emerging cones)
+          const apexGlowR = Math.max(5.5, 12 * tree.scale);
+          const ag = ctx.createRadialGradient(cx, apexY, 0, cx, apexY, apexGlowR);
+          ag.addColorStop(0.0, `rgba(${coreRgb}, ${0.95 * vis})`);
+          ag.addColorStop(0.38, `rgba(${edgeRgb}, ${0.48 * vis})`);
+          ag.addColorStop(1.0, `rgba(${edgeRgb}, 0)`);
+          ctx.fillStyle = ag;
+          ctx.beginPath();
+          ctx.arc(cx, apexY, apexGlowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 4. Dense, shoulder-to-shoulder glowing colorful light garlands
+          const garlandVis =
+            smoothstep(clamp((localG - 0.38) / 0.32, 0, 1)) *
+            smoothstep(clamp((curH - H * 0.11) / (H * 0.055), 0, 1)) *
+            vis;
+
+          if (garlandVis > 0.02) {
+            for (let gIdx = 0; gIdx < tree.garlandTurns.length; gIdx++) {
+              const pts = tree.garlandTurns[gIdx];
+              const segments = [];
+              let prev = null;
+              for (let k = 0; k < pts.length; k++) {
+                const gd = pts[k];
+                const angle = gd.theta + spin;
+                const depthZ = Math.sin(angle);
+                const rAtU = baseR * (1 - gd.u) * 1.07 * gd.rJitter;
+                const gx = cx + Math.cos(angle) * rAtU;
+                const gy = horizonY - gd.u * curH;
+                const cur = { x: gx, y: gy, depthZ, gd };
+                if (prev) segments.push([prev, cur]);
+                prev = cur;
+              }
+
+              // Soft, wider warm-gold glowing light-ribbon wash behind the beads
+              ctx.save();
+              for (let pass = 0; pass < 2; pass++) {
+                ctx.lineWidth = pass === 0 ? Math.max(4.6, 7.2 * tree.scale) : Math.max(1.2, 2.0 * tree.scale);
+                for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+                  const [p0, p1] = segments[sIdx];
+                  const avgZ = (p0.depthZ + p1.depthZ) * 0.5;
+                  if (avgZ < -0.18) continue;
+                  const front = avgZ >= 0 ? 1.0 : 0.38;
+                  let fa = (pass === 0 ? 0.24 : 0.58) * garlandVis * front;
+                  if (preset.isDarkAdditive) fa *= 0.60;
+                  ctx.strokeStyle = pass === 0 ? `rgba(${edgeRgb}, ${fa})` : `rgba(${coreRgb}, ${fa})`;
+                  ctx.beginPath();
+                  ctx.moveTo(p0.x, p0.y);
+                  ctx.lineTo(p1.x, p1.y);
+                  ctx.stroke();
+                }
+              }
+              ctx.restore();
+
+              // Tightly packed shoulder-to-shoulder colorful bulbs
+              for (let k = 0; k < pts.length; k++) {
+                const gd = pts[k];
+                const angle = gd.theta + spin;
+                const depthZ = Math.sin(angle);
+                if (depthZ < -0.15) continue;
+                const rAtU = baseR * (1 - gd.u) * 1.07 * gd.rJitter;
+                const gx = cx + Math.cos(angle) * rAtU;
+                const gy = horizonY - gd.u * curH;
+                const pulse = 0.80 + 0.20 * (Math.sin(t * gd.freq * state.speed + gd.phase) * 0.5 + 0.5);
+                let a = (depthZ >= 0 ? 0.98 : 0.44) * garlandVis * pulse;
+                if (preset.isDarkAdditive) a *= 0.65;
+                drawColorfulBead(gx, gy, gd.radius * (0.86 + depthZ * 0.16), gd.rgb, a);
+              }
+            }
+          }
+
+          // 5. Crisp 8-ray creamy warm-gold top star on ALL lit trees
+          const starAlpha =
+            smoothstep(clamp((localG - 0.48) / 0.34, 0, 1)) *
+            smoothstep(clamp((curH - H * 0.12) / (H * 0.055), 0, 1)) *
+            tree.depthAlpha;
+          if (starAlpha > 0.02) {
+            const volPulse = 0.92 + Math.sin(t * 2.2 + tree.topStarPhase) * 0.08 + Math.min(g, 1.45) * 0.18;
+            const starSize = Math.max(12, 22 * tree.scale * volPulse);
+            drawFourPointStar(
+              cx,
+              apexY,
+              starSize,
+              Math.sin(t * 0.45 + tree.topStarPhase) * 0.06,
+              starAlpha,
+              preset.starGold,
+              true
+            );
+          }
+        }
+      }
+
+      // Dynamic 4-point cross starburst system (pool of 70 => 45~70 active at bloom)
+      function spawnStarburst(sb) {
+        const useTrees = trees.length > 0 && Math.random() < 0.78;
+        if (useTrees) {
+          const tree = trees[Math.floor(Math.random() * trees.length)];
+          const spreadX = rand(-0.11, 0.11) * (0.6 + tree.scale * 0.7);
+          sb.uX = clamp(tree.uX + spreadX, 0.04, 0.96);
+          sb.uYOffset = rand(0.03, 0.56 * tree.scale + 0.08);
+        } else {
+          sb.uX = rand(0.04, 0.96);
+          sb.uYOffset = rand(0.05, 0.58);
+        }
+        sb.maxSize = rand(6.5, 21.0);
+        sb.isCoral = Math.random() < 0.34;
+        sb.life = 0;
+        sb.duration = rand(2.2, 5.2);
+        sb.rotBase = rand(-0.12, 0.12);
+        sb.rotSpeed = rand(-0.22, 0.22);
+        sb.twinkleFreq = rand(2.0, 4.8);
+        sb.withDiag = sb.maxSize > 14.5 && Math.random() < 0.45;
+      }
+
+      function initStarbursts() {
+        starbursts = [];
+        const poolSize = 70;
+        for (let i = 0; i < poolSize; i++) {
+          const sb = {};
+          spawnStarburst(sb);
+          sb.life = Math.random() * sb.duration; // Stagger initial lifecycle phase
+          starbursts.push(sb);
+        }
+      }
+
+      function updateAndDrawStarbursts(preset, dt, g) {
+        const activeTarget = Math.round(6 + clamp(g / 1.35, 0, 1) * (starbursts.length - 6));
+        const speedBoost = (0.75 + g * 0.65) * state.speed;
+        const sizeBoost = 0.85 + Math.min(g, 1.45) * 0.26;
+        const brightnessBoost = 0.72 + Math.min(g, 1.45) * 0.26;
+
+        for (let i = 0; i < starbursts.length; i++) {
+          const sb = starbursts[i];
+          sb.life += dt * speedBoost;
+          if (sb.life >= sb.duration) {
+            spawnStarburst(sb);
+          }
+
+          if (i >= activeTarget) continue;
+
+          const p = sb.life / sb.duration;
+          // Smooth fade-in -> hold/pulse -> fade-out envelope
+          let env;
+          if (p < 0.22) env = smoothstep(p / 0.22);
+          else if (p > 0.72) env = smoothstep((1 - p) / 0.28);
+          else env = 1.0;
+
+          const twinkle = 0.68 + 0.32 * (Math.sin(sb.life * sb.twinkleFreq) * 0.5 + 0.5);
+          const alpha = clamp(env * twinkle * brightnessBoost, 0, 0.96);
+          const size = sb.maxSize * (0.45 + env * 0.55) * sizeBoost;
+          const x = sb.uX * W;
+          const y = horizonY - sb.uYOffset * H;
+          const pal = sb.isCoral ? preset.starCoral : preset.starGold;
+
+          drawFourPointStar(x, y, size, sb.rotBase + sb.life * sb.rotSpeed, alpha, pal, sb.withDiag);
+        }
+      }
+
+      // === LAYER 3 HOOK: AUDIO & PRESETS ===
+      let audioCtx = null;
+      let analyser = null;
+      let micStream = null;
+      let timeData = null;
+      let audioEl = null;
+      let audioObjectUrl = null;
+      let audioSourceNode = null;
+      let audioLoop = true;
+      let demoActive = false;
+      let demoElapsed = 0;
+      const DEMO_DURATION = 7.8;
+
+      // Subtle ice-surface brand mark rendered beneath the static grain layer
+      function drawBrandMark(preset, g) {
+        const fontSize = Math.max(18, Math.min(34, Math.round(W * 0.024)));
+        const y = horizonY + Math.max(30, H * 0.056);
+        const normG = clamp(g / 1.25, 0, 1);
+        const alpha = 0.26 + normG * 0.29; // ~0.26 idle -> ~0.55 peak bloom
+        const text = 'Aranda';
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.font = `italic 300 ${fontSize}px "Didot", "Bodoni MT", "Georgia", "Times New Roman", serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if ('letterSpacing' in ctx) {
+          ctx.letterSpacing = `${Math.round(fontSize * 0.18)}px`;
+        }
+
+        // Soft diffused ice-edge backlight pass (intensifies as horizon glows brighter)
+        ctx.shadowColor = `rgba(${preset.horizonCore}, ${0.35 + normG * 0.55})`;
+        ctx.shadowBlur = 4 + normG * 14;
+        ctx.fillStyle = `rgba(${preset.horizonCore}, ${alpha * 0.52})`;
+        ctx.fillText(text, W * 0.5, y);
+
+        // Delicate imprint pass
+        ctx.shadowBlur = 0.8;
+        ctx.fillStyle = `rgba(${preset.horizonCore}, ${alpha})`;
+        ctx.fillText(text, W * 0.5, y);
+        ctx.restore();
+      }
+
+      function stopAudioFile(hideBar = true) {
+        if (audioEl) {
+          audioEl.pause();
+          audioEl.removeAttribute('src');
+          audioEl.load();
+          audioEl = null;
+        }
+        if (audioSourceNode) {
+          try { audioSourceNode.disconnect(); } catch (e) {}
+          audioSourceNode = null;
+        }
+        if (audioObjectUrl) {
+          URL.revokeObjectURL(audioObjectUrl);
+          audioObjectUrl = null;
+        }
+        state.audioActive = false;
+        ui.uploadBtn.classList.remove('active');
+        if (hideBar) {
+          ui.audioBar.classList.remove('show');
+        }
+        ui.audioPlayBtn.textContent = '▶';
+        if (!state.micActive && !demoActive && !state.manualMode) {
+          ui.modeBadge.textContent = '自动呼吸';
+        }
+      }
+
+      async function loadAudioFile(file) {
+        if (!file) return;
+        const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextCls) {
+          showToast('当前浏览器不支持 Web Audio API，无法解析音频驱动', 3800);
+          return;
+        }
+        // Automatically stop microphone when switching to audio file mode
+        if (state.micActive) stopMicrophone();
+        stopAudioFile(false);
+
+        try {
+          if (!audioCtx || audioCtx.state === 'closed') {
+            audioCtx = new AudioContextCls();
+          }
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+
+          audioObjectUrl = URL.createObjectURL(file);
+          const el = new Audio(audioObjectUrl);
+          el.loop = audioLoop;
+          el.preload = 'auto';
+
+          const source = audioCtx.createMediaElementSource(el);
+          const node = audioCtx.createAnalyser();
+          node.fftSize = 1024;
+          node.smoothingTimeConstant = 0.55;
+          source.connect(node);
+          node.connect(audioCtx.destination);
+
+          el.addEventListener('ended', () => {
+            if (!el.loop) {
+              ui.audioPlayBtn.textContent = '▶';
+            }
+          });
+          el.addEventListener('play', () => {
+            ui.audioPlayBtn.textContent = '⏸';
+          });
+          el.addEventListener('pause', () => {
+            ui.audioPlayBtn.textContent = '▶';
+          });
+
+          audioEl = el;
+          audioSourceNode = source;
+          analyser = node;
+          timeData = new Uint8Array(node.fftSize);
+          state.audioActive = true;
+          state.manualMode = false;
+          demoActive = false;
+
+          ui.uploadBtn.classList.add('active');
+          ui.audioName.textContent = file.name;
+          ui.audioLoopBtn.classList.toggle('active', audioLoop);
+          ui.audioBar.classList.add('show');
+          ui.modeBadge.textContent = '音频驱动';
+
+          await el.play();
+          showToast(`正在播放：${file.name}`, 2400);
+        } catch (err) {
+          stopAudioFile(true);
+          showToast('音频加载或播放失败，请尝试 MP3 / WAV / OGG / M4A 格式', 3600);
+        }
+      }
+
+      function applyPreset(nextKey) {
+        if (!PRESETS[nextKey]) return;
+        state.preset = nextKey;
+        const preset = PRESETS[nextKey];
+        document.body.classList.toggle('dark-preset', preset.isDarkAdditive);
+        ui.presetGrid.querySelectorAll('.preset-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.preset === nextKey);
+        });
+        if (preset.isDarkAdditive) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#0a0a0a';
+          ctx.fillRect(0, 0, W, H);
+        }
+        initAmbientElements();
+        generateForest();
+        initStarbursts();
+      }
+
+      function stopMicrophone(message) {
+        if (micStream) {
+          micStream.getTracks().forEach((tr) => tr.stop());
+          micStream = null;
+        }
+        if (audioCtx && !state.audioActive) {
+          audioCtx.close().catch(() => {});
+          audioCtx = null;
+        }
+        if (!state.audioActive) {
+          analyser = null;
+          timeData = null;
+        }
+        state.micActive = false;
+        ui.micBtn.classList.remove('active');
+        ui.micBtn.querySelector('.label').textContent = '开启麦克风';
+        ui.modeBadge.textContent = state.manualMode ? '手动滑块' : state.audioActive ? '音频驱动' : demoActive ? '演示脉冲' : '自动呼吸';
+        if (message) showToast(message);
+      }
+
+      async function toggleMicrophone() {
+        if (state.micActive) {
+          stopMicrophone('已关闭麦克风');
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('当前环境不支持麦克风（请通过 localhost 或 https:// 打开，或使用上传音频/演示脉冲）', 4200);
+          return;
+        }
+        // Automatically stop audio file playback when switching to microphone
+        if (state.audioActive) stopAudioFile(true);
+        try {
+          const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextCls) {
+            showToast('当前浏览器不支持 Web Audio API，请使用演示脉冲或手动滑块', 3800);
+            return;
+          }
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const ctxAudio = new AudioContextCls();
+          if (ctxAudio.state === 'suspended') {
+            await ctxAudio.resume();
+          }
+          const source = ctxAudio.createMediaStreamSource(stream);
+          const node = ctxAudio.createAnalyser();
+          node.fftSize = 1024;
+          node.smoothingTimeConstant = 0.6;
+          source.connect(node);
+
+          micStream = stream;
+          audioCtx = ctxAudio;
+          analyser = node;
+          timeData = new Uint8Array(node.fftSize);
+          state.micActive = true;
+          state.manualMode = false;
+          demoActive = false;
+          ui.micBtn.classList.add('active');
+          ui.micBtn.querySelector('.label').textContent = '监听中 · 点击关闭';
+          ui.modeBadge.textContent = '麦克风声控';
+          showToast('麦克风已开启，开口说话即可长出圣诞森林', 2600);
+        } catch (err) {
+          stopMicrophone();
+          showToast('未能获取麦克风权限（已保持上传音频、演示脉冲与滑块可用）', 3800);
+        }
+      }
+
+      function sampleMicLevel() {
+        if (!analyser || !timeData) return 0;
+        analyser.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        const gated = Math.max(0, rms - state.threshold);
+        return clamp(gated * state.sensitivity * 3.2, 0, 1.45);
+      }
+
+      // Independent "charge + lock" state machine for the greeting text
+      const greeting = {
+        phase: 'idle', // 'idle' | 'fadeIn' | 'hold' | 'fadeOut'
+        timer: 0,
+        alpha: 0,
+        charge: 0,
+        triggeredThisRound: false,
+        quietTimer: 0
+      };
+
+      const GREETING_SPARKLES = [
+        { dx: -0.49, dy: 0.16, size: 7.5, phase: 0.4, isCoral: false },
+        { dx: -0.34, dy: -0.52, size: 6.5, phase: 1.7, isCoral: false },
+        { dx: 0.16, dy: -0.56, size: 8.5, phase: 2.8, isCoral: false },
+        { dx: 0.50, dy: 0.02, size: 7.0, phase: 3.9, isCoral: true },
+        { dx: -0.30, dy: 0.86, size: 8.0, phase: 0.9, isCoral: false },
+        { dx: 0.30, dy: 0.86, size: 9.0, phase: 2.1, isCoral: false }
+      ];
+
+      const GREETING_DUST = Array.from({ length: 18 }, (_, i) => {
+        const u = i / 17;
+        return {
+          dx: -0.52 + u * 1.08 + (Math.random() - 0.5) * 0.06,
+          dy: Math.sin(u * Math.PI * 1.6) * 0.24 + (i > 12 ? -0.18 + (i - 12) * 0.09 : 0.22 + (Math.random() - 0.5) * 0.22),
+          r: 0.9 + Math.random() * 1.3,
+          phase: Math.random() * Math.PI * 2
+        };
+      });
+
+      function triggerGreetingPreview() {
+        greeting.phase = 'fadeIn';
+        greeting.timer = 0;
+        greeting.alpha = 0;
+        greeting.triggeredThisRound = true;
+        greeting.quietTimer = 0;
+      }
+
+      function updateGreeting(dt, g) {
+        if (greeting.phase === 'idle') {
+          if (!greeting.triggeredThisRound) {
+            if (g > 1.05) {
+              greeting.charge = Math.min(1, greeting.charge + dt * 1.2);
+              if (greeting.charge >= 0.15) {
+                greeting.phase = 'fadeIn';
+                greeting.timer = 0;
+                greeting.triggeredThisRound = true;
+                greeting.quietTimer = 0;
+              }
+            } else {
+              greeting.charge = Math.max(0, greeting.charge - dt * 0.25);
+            }
+          } else {
+            // Require sustained quiet before allowing a new trigger in the next round
+            if (g < 0.04) {
+              greeting.quietTimer += dt;
+              if (greeting.quietTimer >= 2.2) {
+                greeting.triggeredThisRound = false;
+                greeting.charge = 0;
+                greeting.quietTimer = 0;
+              }
+            } else {
+              greeting.quietTimer = 0;
+            }
+          }
+          greeting.alpha = 0;
+          return;
+        }
+
+        greeting.timer += dt;
+        if (greeting.phase === 'fadeIn') {
+          const p = clamp(greeting.timer / 2.0, 0, 1);
+          greeting.alpha = smoothstep(p);
+          if (p >= 1) {
+            greeting.phase = 'hold';
+            greeting.timer = 0;
+          }
+        } else if (greeting.phase === 'hold') {
+          // Rock-steady display unaffected by real-time audio volume
+          greeting.alpha = 1;
+          if (greeting.timer >= 8.0) {
+            greeting.phase = 'fadeOut';
+            greeting.timer = 0;
+          }
+        } else if (greeting.phase === 'fadeOut') {
+          const p = clamp(greeting.timer / 3.0, 0, 1);
+          greeting.alpha = 1 - smoothstep(p);
+          if (p >= 1) {
+            greeting.phase = 'idle';
+            greeting.timer = 0;
+            greeting.alpha = 0;
+          }
+        }
+      }
+
+      // Warm creamy-gold greeting drawn BEFORE drawGrainOverlay() so grain fuses over it
+      function drawGreeting(preset, t) {
+        if (greeting.alpha <= 0.005) return;
+        const a = greeting.alpha;
+        const cx = W * 0.5;
+        const mainSize = Math.round(clamp(W * 0.056, 30, 68));
+        const subSize = Math.round(mainSize * 0.36);
+        const mainY = Math.round(H * 0.215);
+        const subY = Math.round(mainY + mainSize * 0.88);
+        const textBlockW = mainSize * 8.2;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Main title: "Merry Christmas"
+        ctx.font = `italic 400 ${mainSize}px "Snell Roundhand", "Brush Script MT", "Apple Chancery", "Didot", "Georgia", serif`;
+        const coreColor = '#fff2cf';
+        const haloRgb = hexToRgb(preset.starGold.halo);
+        const rayRgb = hexToRgb(preset.starGold.ray);
+
+        // Soft diffused contrast halo (keeps creamy-gold warm & legible on pale pink mist)
+        ctx.shadowColor = `rgba(${haloRgb}, ${0.52 * a})`;
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = `rgba(${rayRgb}, ${0.42 * a})`;
+        ctx.fillText('Merry Christmas', cx, mainY);
+
+        ctx.shadowColor = `rgba(${haloRgb}, ${0.38 * a})`;
+        ctx.shadowBlur = 5;
+        ctx.fillStyle = `rgba(255, 242, 207, ${0.92 * a})`;
+        ctx.fillText('Merry Christmas', cx, mainY);
+
+        // Subtitle: "with love, Aranda"
+        ctx.font = `italic 300 ${subSize}px "Didot", "Bodoni MT", "Georgia", "Times New Roman", serif`;
+        if ('letterSpacing' in ctx) {
+          ctx.letterSpacing = `${Math.max(1, Math.round(subSize * 0.08))}px`;
+        }
+        ctx.shadowColor = `rgba(${haloRgb}, ${0.50 * a})`;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = `rgba(255, 245, 218, ${0.90 * a})`;
+        ctx.fillText('with love, Aranda', cx, subY);
+
+        ctx.shadowBlur = 0;
+
+        // Subtle golden stardust trail around the greeting
+        for (let i = 0; i < GREETING_DUST.length; i++) {
+          const d = GREETING_DUST[i];
+          const tw = 0.55 + 0.45 * (Math.sin(t * 1.4 + d.phase) * 0.5 + 0.5);
+          ctx.fillStyle = `rgba(${hexToRgb(coreColor)}, ${0.65 * a * tw})`;
+          ctx.beginPath();
+          ctx.arc(cx + d.dx * textBlockW, mainY + d.dy * mainSize, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Delicate flanking needle-thin 4-point cross sparkles
+        for (let i = 0; i < GREETING_SPARKLES.length; i++) {
+          const sp = GREETING_SPARKLES[i];
+          const tw = 0.72 + 0.28 * (Math.sin(t * 1.9 + sp.phase) * 0.5 + 0.5);
+          const pal = sp.isCoral ? preset.starCoral : preset.starGold;
+          drawFourPointStar(
+            cx + sp.dx * textBlockW,
+            mainY + sp.dy * mainSize,
+            sp.size * (0.9 + tw * 0.14),
+            Math.sin(t * 0.4 + sp.phase) * 0.05,
+            a * tw * 0.92,
+            pal,
+            false
+          );
+        }
+
+        ctx.restore();
+      }
+
+      function startDemoPulse() {
+        state.manualMode = false;
+        demoActive = true;
+        demoElapsed = 0;
+        greeting.triggeredThisRound = false;
+        greeting.charge = 0;
+        greeting.quietTimer = 0;
+        ui.modeBadge.textContent = '演示脉冲';
+      }
+
+      function evalDemoPulse(dt) {
+        demoElapsed += dt;
+        const t = demoElapsed;
+        if (t >= DEMO_DURATION) {
+          demoActive = false;
+          ui.modeBadge.textContent = state.micActive ? '麦克风声控' : '自动呼吸';
+          return 0;
+        }
+        if (t < 2.1) {
+          // Rising from flat horizon to staggered sprouts then bloom
+          return 1.38 * smoothstep(t / 2.1);
+        }
+        if (t < 4.9) {
+          // Gentle expressive breathing hover at peak bloom
+          return 1.18 + Math.sin((t - 2.1) * 2.3) * 0.16;
+        }
+        // Slow graceful descent back to flat horizon
+        return 1.18 * (1 - smoothstep((t - 4.9) / (DEMO_DURATION - 4.9)));
+      }
+
+      function bindSlider(input, display, key, decimals = 2) {
+        const update = () => {
+          const v = parseFloat(input.value);
+          state[key] = v;
+          display.textContent = decimals === 0 ? String(Math.round(v)) : v.toFixed(decimals);
+        };
+        input.addEventListener('input', update);
+        update();
+      }
+
+      function bindUI() {
+        ui.panelToggle.addEventListener('click', () => {
+          const open = ui.panel.classList.toggle('open');
+          ui.panelToggle.setAttribute('aria-expanded', String(open));
+        });
+
+        bindSlider(ui.inpThreshold, ui.valThreshold, 'threshold', 3);
+        bindSlider(ui.inpSensitivity, ui.valSensitivity, 'sensitivity', 1);
+        bindSlider(ui.inpDensity, ui.valDensity, 'density', 2);
+        bindSlider(ui.inpTreeCount, ui.valTreeCount, 'treeCount', 0);
+        ui.inpDensity.addEventListener('change', generateForest);
+        ui.inpTreeCount.addEventListener('change', generateForest);
+        bindSlider(ui.inpSpeed, ui.valSpeed, 'speed', 2);
+        bindSlider(ui.inpGrain, ui.valGrain, 'grain', 2);
+
+        ui.inpGrowth.addEventListener('input', () => {
+          const v = parseFloat(ui.inpGrowth.value);
+          state.manualMode = true;
+          demoActive = false;
+          state.targetGrowth = v;
+          state.growth = v;
+          ui.valGrowth.textContent = v.toFixed(2);
+          ui.modeBadge.textContent = '手动滑块';
+        });
+
+        ui.micBtn.addEventListener('click', toggleMicrophone);
+        ui.uploadBtn.addEventListener('click', () => ui.audioFileInput.click());
+        ui.audioFileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) loadAudioFile(file);
+          e.target.value = '';
+        });
+        ui.audioPlayBtn.addEventListener('click', async () => {
+          if (!audioEl) return;
+          if (audioEl.paused) {
+            if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+            audioEl.play().catch(() => {});
+          } else {
+            audioEl.pause();
+          }
+        });
+        ui.audioLoopBtn.addEventListener('click', () => {
+          audioLoop = !audioLoop;
+          if (audioEl) audioEl.loop = audioLoop;
+          ui.audioLoopBtn.classList.toggle('active', audioLoop);
+        });
+        ui.audioCloseBtn.addEventListener('click', () => {
+          stopAudioFile(true);
+          if (audioCtx && !state.micActive) {
+            audioCtx.close().catch(() => {});
+            audioCtx = null;
+            analyser = null;
+            timeData = null;
+          }
+          showToast('已关闭音频播放');
+        });
+        ui.demoBtn.addEventListener('click', startDemoPulse);
+        ui.greetingBtn.addEventListener('click', triggerGreetingPreview);
+
+        ui.rerollBtn.addEventListener('click', () => {
+          initAmbientElements();
+          generateForest();
+          initStarbursts();
+          showToast('已重新随机生成树群位置、大小与冒出顺序');
+        });
+
+        ui.presetGrid.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-preset]');
+          if (!btn) return;
+          applyPreset(btn.dataset.preset);
+        });
+      }
+
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        state.time += dt;
+
+        const prevG = state.growth;
+        // Asymmetric damping normalized to 60fps: 0.22 rising, 0.03 falling
+        if (!state.manualMode) {
+          let target = 0;
+          if (demoActive) {
+            target = evalDemoPulse(dt);
+          } else if (state.micActive) {
+            target = sampleMicLevel();
+          } else if (state.audioActive && audioEl && !audioEl.paused) {
+            target = sampleMicLevel();
+          } else {
+            target = 0.01 + (Math.sin(state.time * 0.55) * 0.5 + 0.5) * 0.022;
+          }
+          state.targetGrowth = target;
+          const fallCoeff = state.audioActive ? 0.07 : 0.03;
+          const coeff = target > state.growth ? 0.22 : fallCoeff;
+          const step = 1 - Math.pow(1 - coeff, dt * 60);
+          state.growth += (target - state.growth) * step;
+          if (state.growth < 0.001) state.growth = 0;
+
+          // Keep slider synced during live mic/demo playback
+          ui.inpGrowth.value = state.growth.toFixed(2);
+          ui.valGrowth.textContent = state.growth.toFixed(2);
+        }
+
+        // Auto re-randomize forest once growth settles back to idle after being active
+        if (!state.manualMode) {
+          if (state.growth > 0.08) wasActive = true;
+          else if (wasActive && state.growth < 0.004) {
+            wasActive = false;
+            generateForest();
+          }
+        }
+
+        const preset = PRESETS[state.preset] || PRESETS.bluePink;
+        // Always clear/fade using source-over first (so dark preset trail fade actually works)
+        ctx.globalCompositeOperation = 'source-over';
+        drawBackground(preset);
+
+        if (preset.isDarkAdditive) ctx.globalCompositeOperation = 'lighter';
+        drawHorizonGlow(preset, state.time, state.growth);
+        drawAmbientDots(state.time);
+        drawAmbientRisingLines(state.time, state.growth);
+        drawForest(preset, state.time, dt, state.growth, prevG);
+        updateAndDrawStarbursts(preset, dt, state.growth);
+        updateGreeting(dt, state.growth);
+        drawGreeting(preset, state.time);
+        drawBrandMark(preset, state.growth);
+        ctx.globalCompositeOperation = 'source-over';
+        drawGrainOverlay();
+
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+      initAmbientElements();
+      generateForest();
+      initStarbursts();
+      bindUI();
+      requestAnimationFrame(frame);
+    })();
   </script>
 </body>
 </html>
