@@ -11,3 +11,8 @@
 
 仓库根目录的 `index.html` 是作品总览页。启用 GitHub Pages 的 `Deploy from a branch`，选择 `main` / `/ (root)` 即可发布。
 
+## 版权与授权
+
+本仓库的原创作品由 Aranda 设计与开发。原创代码与视觉素材保留所有权利，具体见 [LICENSE](./LICENSE)。第三方材料适用各自的许可条款。
+
+如需复制、改编、分发或商业使用，请通过 [Aranda 的 GitHub 主页](https://github.com/Aranda-a)联系以取得书面授权。欢迎通过展示页体验作品。
