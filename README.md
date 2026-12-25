@@ -1,11 +1,11 @@
-# Anti-Christmas — Interactive Motion Experiments
+# Aranda — Interactive Design & Creative Engineering
 
-一个用于收集交互动效产品的 GitHub Pages 展示仓库。每个实验独立放在 `projects/` 下，公共的渲染、色调和声音交互逻辑可以逐步沉淀为可复用模块。
+这里收集 Aranda 自己设计与开发的交互设计、创意编程和动态视觉作品。每个作品独立存放，提供可直接体验的网页。
 
 ## Projects
 
-- [Voice Christmas · Canvas 2D](./projects/voice-christmas-canvas2d/) — Canvas 2D 声音输入 / 音频文件驱动的动态圣诞森林。
-- [Voice Christmas · Three.js](./projects/voice-christmas-threejs/) — Three.js 声音响应的彩色线条圣诞树。
+- [Voice Christmas · Canvas 2D](https://aranda-a.github.io/InteractiveDesign_Creative-Engineer/VoiceChristmas_2D3D_Aranda/voice-christmas-canvas2d/index.html) — Canvas 2D 声音输入 / 音频文件驱动的动态圣诞森林。
+- [Voice Christmas · Three.js](https://aranda-a.github.io/InteractiveDesign_Creative-Engineer/VoiceChristmas_2D3D_Aranda/voice-christmas-threejs/index.html) — Three.js 声音响应的彩色线条圣诞树。
 
 ## Local preview
 
